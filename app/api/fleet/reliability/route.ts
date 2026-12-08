@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { invalidParameter, readOnlyMethodHandler, serverError } from "@/lib/api/errors"
 import { DEFAULT_RELIABILITY_DAYS, RELIABILITY_DAY_VALUES } from "@/lib/api/params"
+import { withEdgeResponseCache } from "@/lib/cache/edge-response-cache"
 import { RELIABILITY_CACHE_CONTROL } from "@/lib/config/cadence"
 import { getReliabilityBreakdownForApi } from "@/lib/dashboard-data"
 import { api } from "@/lib/telemetry/logger"
@@ -22,15 +23,17 @@ export async function GET(req: Request) {
     // unsupported window to 90 days hands the caller a different answer than
     // the one they asked for, with no way to tell.
     if (!ALLOWED_DAYS.has(days)) return invalidParameter("days", raw ?? "", RELIABILITY_DAY_VALUES)
-    const data = await getReliabilityBreakdownForApi(days)
-    // The 90-day aggregate is slow-moving, so it stays cached server-side for an
-    // hour, and is dropped early when the fleet's composition changes (see
-    // getReliabilityBreakdown). The edge window is one site-refresh interval
-    // (see RELIABILITY_CACHE_CONTROL): it once ran longer than the page's own
-    // refresh with nothing ever re-fetching, which is what left the SLA and
-    // latency panels rendering a 34-model fleet next to a 78-model table.
-    return NextResponse.json(data, {
-      headers: { "Cache-Control": RELIABILITY_CACHE_CONTROL },
+    return await withEdgeResponseCache(req, `days=${days}`, async () => {
+      const data = await getReliabilityBreakdownForApi(days)
+      // The 90-day aggregate is slow-moving, so it stays cached server-side for an
+      // hour, and is dropped early when the fleet's composition changes (see
+      // getReliabilityBreakdown). The edge window is one site-refresh interval
+      // (see RELIABILITY_CACHE_CONTROL): it once ran longer than the page's own
+      // refresh with nothing ever re-fetching, which is what left the SLA and
+      // latency panels rendering a 34-model fleet next to a 78-model table.
+      return NextResponse.json(data, {
+        headers: { "Cache-Control": RELIABILITY_CACHE_CONTROL },
+      })
     })
   } catch (err) {
     api.error("GET /api/fleet/reliability failed", { error: (err as Error).message })

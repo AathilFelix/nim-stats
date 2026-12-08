@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { invalidParameter, readOnlyMethodHandler, serverError } from "@/lib/api/errors"
 import { DEFAULT_TREND_RANGE, TREND_RANGES, TREND_RANGE_VALUES } from "@/lib/api/params"
+import { withEdgeResponseCache } from "@/lib/cache/edge-response-cache"
 import { FLEET_CACHE_CONTROL } from "@/lib/config/cadence"
 import { getFleetTrendForApi } from "@/lib/dashboard-data"
 import { api } from "@/lib/telemetry/logger"
@@ -21,16 +22,18 @@ export async function GET(req: Request) {
     // caller with a typo got real-looking data for a window they never asked
     // for. The OpenAPI document declares this as an enum; say so instead.
     if (!cfg) return invalidParameter("range", range, TREND_RANGE_VALUES)
-    const data = await getFleetTrendForApi(cfg.hours, cfg.bucketMinutes)
-    // Let a CDN serve repeat hits from the edge (s-maxage) so concurrent viewers
-    // collapse into ~one origin call per 5-min window — matching the cache TTL
-    // beneath it and the 10-min probe cadence that produces new rows.
-    // `max-age=0` keeps the browser revalidating; `stale-while-revalidate` hides
-    // refresh latency.
-    return NextResponse.json(
-      { range, data },
-      { headers: { "Cache-Control": FLEET_CACHE_CONTROL } },
-    )
+    return await withEdgeResponseCache(req, `range=${range}`, async () => {
+      const data = await getFleetTrendForApi(cfg.hours, cfg.bucketMinutes)
+      // Let a CDN serve repeat hits from the edge (s-maxage) so concurrent viewers
+      // collapse into ~one origin call per 5-min window — matching the cache TTL
+      // beneath it and the 10-min probe cadence that produces new rows.
+      // `max-age=0` keeps the browser revalidating; `stale-while-revalidate` hides
+      // refresh latency.
+      return NextResponse.json(
+        { range, data },
+        { headers: { "Cache-Control": FLEET_CACHE_CONTROL } },
+      )
+    })
   } catch (err) {
     api.error("GET /api/fleet/trend failed", { error: (err as Error).message })
     return serverError("Reading the fleet trend series")

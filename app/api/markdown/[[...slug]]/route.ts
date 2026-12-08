@@ -1,4 +1,5 @@
 import { buildOpenApiDocument } from "@/lib/api/openapi"
+import { withEdgeResponseCache } from "@/lib/cache/edge-response-cache"
 import { buildApiReference } from "@/lib/api/reference"
 import { findStaticPage } from "@/lib/content/pages"
 import { getFleetSnapshot } from "@/lib/markdown/fleet-snapshot"
@@ -34,10 +35,16 @@ function markdown(body: string, status = 200): Response {
   return new Response(body, { status, headers: MARKDOWN_HEADERS })
 }
 
+// Agents poll these every few seconds and vinext never edge-caches the rewrite,
+// so the location's Cache API answers repeats (see lib/cache/edge-response-cache.ts).
 export async function GET(
-  _req: Request,
+  req: Request,
   { params }: { params: Promise<{ slug?: string[] }> },
 ) {
+  return withEdgeResponseCache(req, "markdown", () => renderMarkdown(params))
+}
+
+async function renderMarkdown(params: Promise<{ slug?: string[] }>): Promise<Response> {
   const { slug = [] } = await params
   const pathname = resolveMarkdownPath(slug)
 
