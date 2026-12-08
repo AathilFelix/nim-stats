@@ -8,6 +8,7 @@
 // fields are layered back on top.
 import { cache } from "react"
 import { unstable_cache } from "next/cache"
+import { memoizeInIsolate } from "@/lib/cache/isolate-memo"
 import { PAGE_FALLBACK_REVALIDATE, RELIABILITY_REVALIDATE } from "@/lib/config/cadence"
 import { prisma } from "@/lib/db/prisma"
 import { enrichModel } from "@/lib/operational-engine"
@@ -604,4 +605,23 @@ export const getQuotaStats = unstable_cache(
   getQuotaStatsUncached,
   ["quota-stats"],
   { revalidate: PAGE_FALLBACK_REVALIDATE, tags: ["fleet"] },
+)
+
+// ── Agent / API reads ────────────────────────────────────────────────────────
+// Markdown negotiation and the public /api/fleet/* routes never reach Workers
+// Cache, so without this every agent poll re-read KV (see lib/cache/
+// isolate-memo.ts). Pages must keep using the functions above.
+const AGENT_MEMO_MS = 60_000
+
+export const getDashboardModelsForAgents = memoizeInIsolate(
+  (): Promise<NIMModel[]> => getCachedDashboardModels(),
+  AGENT_MEMO_MS,
+)
+export const getFleetTrendForApi = memoizeInIsolate(
+  (hours: number, bucketMinutes: number) => getCachedFleetTrend(hours, bucketMinutes),
+  AGENT_MEMO_MS,
+)
+export const getReliabilityBreakdownForApi = memoizeInIsolate(
+  (days: number) => getReliabilityBreakdown(days),
+  AGENT_MEMO_MS,
 )
