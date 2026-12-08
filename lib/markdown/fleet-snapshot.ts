@@ -3,11 +3,11 @@
 // and unit-testable without a database.
 
 import { computeFleetState, findBestModel } from "@/lib/operational-engine"
-import { getDashboardModels } from "@/lib/dashboard-data"
+import { getDashboardModelsForAgents } from "@/lib/dashboard-data"
 import type { FleetSnapshot, MarkdownModel } from "@/lib/markdown/site-markdown"
 
 export async function getFleetSnapshot(): Promise<FleetSnapshot> {
-  const models = await getDashboardModels()
+  const models = await getDashboardModelsForAgents()
 
   if (models.length === 0) {
     return { models: [], recommended: null, lastProbeAt: null, fleetState: "unknown" }
