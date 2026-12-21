@@ -28,8 +28,15 @@ export default defineConfig({
   plugins: [
     vinext({
       // Pages: Workers Cache at the edge, purged by tag on revalidateTag().
-      // unstable_cache entries: KV.
-      cache: { data: kvDataAdapter(), cdn: workersCacheCdnAdapter() },
+      // unstable_cache entries: KV, through a thin wrapper that skips the
+      // implicit path-tag reads (see lib/cache/kv-data-adapter.runtime.ts).
+      cache: {
+        data: {
+          ...kvDataAdapter(),
+          adapter: fileURLToPath(new URL("./lib/cache/kv-data-adapter.runtime.ts", import.meta.url)),
+        },
+        cdn: workersCacheCdnAdapter(),
+      },
     }),
     cloudflare({
       viteEnvironment: {
