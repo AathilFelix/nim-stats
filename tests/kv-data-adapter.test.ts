@@ -77,6 +77,10 @@ describe("no revalidatePath", () => {
     } catch {
       hits = "" // git grep exits 1 on no match
     }
-    expect(hits).toBe("")
+    // Comments that mention it don't count, only code that calls it.
+    const calls = hits
+      .split("\n")
+      .filter((line) => line && !/^[^:]+:\d+:\s*(\/\/|\*|\/\*)/.test(line))
+    expect(calls).toEqual([])
   })
 })
