@@ -6,7 +6,7 @@ How this runs in production for **$0/month**, and the optimizations that make it
 
 | Layer | Service | Free-tier limit | What we use |
 |---|---|---|---|
-| Frontend + SSR + API routes | **Cloudflare Workers Free** (via [vinext](https://github.com/cloudflare/vinext)) | 100k requests/day, 10 ms CPU/request, 3 MB bundle | the Next.js app, route `nimstats.aathil.com/*` |
+| Frontend + SSR + API routes | **Cloudflare Workers Free** (via [vinext](https://github.com/cloudflare/vinext)) | 100k requests/day, 10 ms CPU/request, 3 MB bundle | the Next.js app, Custom Domain `nimstats.aathil.com` |
 | Edge data + page cache | **Workers KV** + Workers Cache | 1,000 KV writes/day | `unstable_cache` entries (KV), rendered pages (Cache API) |
 | DB connection pooling | **Hyperdrive** | included on Free | pools the Worker's connections to Supabase |
 | Database | **Supabase Postgres** | 500 MB storage; pauses after 7 days idle | `ModelSample`, `NIModel`, `Incident` |
@@ -64,6 +64,6 @@ All TTLs are therefore anchored to the probe interval in `lib/config/cadence.ts`
    **Cloudflare cron Worker**: `cd cloudflare/cron-worker && wrangler deploy`, then `wrangler secret put GH_DISPATCH_TOKEN` with a PAT that can dispatch workflows. This is what actually drives the 10-min cadence.
 4. **(Optional)** WAF/rate-limit rules on `/api/*` in the `aathil.com` zone. The internal routes enforce `INTERNAL_API_TOKEN` in code regardless.
 
-**Rollback**: roll the Worker back to an earlier version under *Workers & Pages → nim-stats → Deployments*. The Vercel project is paused (since 2026-10-19), so falling back to it means unpausing it first, then deleting the `nimstats.aathil.com/*` route; the proxied `nimstats` CNAME still points there.
+**Rollback**: roll the Worker back to an earlier version under *Workers & Pages → nim-stats → Deployments*. The Vercel project is paused (since 2026-10-19), so falling back to it means unpausing it, removing the Custom Domain, and recreating the proxied `nimstats` CNAME.
 
 > Scheduled Actions only run on the **default branch** and can be delayed/dropped under GitHub load — which is why the Cloudflare Worker drives the real cadence and GitHub's `schedule:` is only an hourly fallback. Treat "every 10 min" as best-effort either way; the UI degrades to slightly-older data, never breaks.

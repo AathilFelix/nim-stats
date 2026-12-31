@@ -1,4 +1,4 @@
-import { bindings, defineConfig, defineWorker, triggers } from "cf/config";
+import { bindings, defineConfig, defineWorker } from "cf/config";
 import { createWorkersCacheConfig } from "@vinext/cloudflare/cache/config";
 
 const cache = await createWorkersCacheConfig();
@@ -36,10 +36,10 @@ export default defineConfig(({ isPreview }) => ({
     // from the bindings below.
     compatibilityFlags: ["nodejs_compat"],
     assets: { notFoundHandling: "none" },
-    // Production is the zone route. Declared here because every deploy,
-    // including Workers Builds, replaces the Worker's routes with this list.
+    // Production is a Custom Domain rather than a zone route, so the hostname
+    // gets its own P-384 certificate instead of the P-256 Universal SSL one.
     // Previews must not claim it.
-    triggers: isPreview ? [] : [triggers.fetch({ pattern: "nimstats.aathil.com/*", zone: "aathil.com" })],
+    domains: isPreview ? [] : ["nimstats.aathil.com"],
     // No *.workers.dev copy of the site.
     workersDev: false,
     // Previews are served on <branch>-nim-stats.<subdomain>.workers.dev, which
