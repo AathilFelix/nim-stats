@@ -15,9 +15,9 @@ function score(model: NIMModel): number {
   return model.throughput * 2 + model.reliability * 3 + (100 - model.congestion) * 1.5;
 }
 
-/** Best first. Models with no measured speed are left out, not scored as 0. */
+/** Best first. Every model is listed; an unmeasured speed adds nothing to its score. */
 export function rankOverall(models: NIMModel[]): NIMModel[] {
-  return models.filter((m) => m.throughput > 0).sort((a, b) => score(b) - score(a));
+  return [...models].sort((a, b) => score(b) - score(a));
 }
 
 function letterGrade(s: number): string {
@@ -33,11 +33,11 @@ export function UseCaseRankings({ models }: UseCaseRankingsProps) {
   const top3 = ranked.slice(0, 3);
   const topScore = top3.length > 0 ? score(top3[0]) : 1;
 
-  if (!ranked.length) {
+  if (!models.length) {
     return (
       <section className="ops-card">
         <PanelHeader label="Overall rankings" icon={Trophy} tone="info" />
-        <div className="py-8 text-center body-sm text-text-muted">No models with a measured speed.</div>
+        <div className="py-8 text-center body-sm text-text-muted">No models.</div>
       </section>
     );
   }
