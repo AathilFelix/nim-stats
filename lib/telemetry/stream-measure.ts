@@ -15,8 +15,8 @@
 /** Below this many generated tokens a decode rate is dominated by noise. */
 export const MIN_DECODE_TOKENS = 16
 
-/** Decode intervals shorter than this mean the reply arrived in one flush. */
-const MIN_DECODE_WINDOW_MS = 50
+/** Decode intervals shorter than this are too short to time. */
+const MIN_DECODE_WINDOW_MS = 20
 
 /** Frames closer together than this arrived in the same network flush. */
 const BURST_GAP_MS = 5

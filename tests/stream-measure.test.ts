@@ -107,6 +107,15 @@ describe("measureStream", () => {
     expect(m.decodeTps).toBeCloseTo(16, 5)
   })
 
+  it("times a fast stream that finishes within a few tens of milliseconds", async () => {
+    const m = await measureStream(
+      sse(content("a"), content("b"), content("c"), content("d"), usage(32), DONE),
+      0,
+      clock(280, 291, 303, 316, 320),
+    )
+    expect(m.decodeTps).toBeCloseTo((24 / 36) * 1000, 5)
+  })
+
   it("reports no decode rate when a reply arrives in only two flushes", async () => {
     // What nemotron-3.5-super streams: 4 frames, ~200ms pause, 6 frames. One
     // interval is a burst gap, not a speed.

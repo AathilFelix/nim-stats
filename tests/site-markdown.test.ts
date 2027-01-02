@@ -233,3 +233,19 @@ describe("resolveMarkdownPath", () => {
     expect(resolveMarkdownPath(["docs", "index"])).toBe("/docs/index")
   })
 })
+
+describe("unmeasured throughput", () => {
+  const untimed = model({ throughput: 0 })
+  const snap: FleetSnapshot = { ...snapshot, recommended: { model: untimed, reasons: [] }, models: [untimed, model({ id: "b", name: "b", throughput: 40 })] }
+
+  it.each([renderHomeMarkdown, renderStatusMarkdown, renderDiscoverMarkdown])("is never printed as 0.0 (%o)", (render) => {
+    const md = render(snap)
+    expect(md).not.toMatch(/\b0\.0\b/)
+    expect(md).toContain("| — |")
+    expect(md).toContain("**Average throughput:** 40.0 tok/s")
+  })
+
+  it("is left out of provider averages", () => {
+    expect(renderDiscoverMarkdown(snap)).toMatch(/\| meta \| 2 \| 2 \| 320 \| 40\.0 \|/)
+  })
+})

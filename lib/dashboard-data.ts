@@ -12,6 +12,7 @@ import { memoizeInIsolate } from "@/lib/cache/isolate-memo"
 import { PAGE_FALLBACK_REVALIDATE, RELIABILITY_REVALIDATE } from "@/lib/config/cadence"
 import { prisma } from "@/lib/db/prisma"
 import { enrichModel } from "@/lib/operational-engine"
+import { speedHistory } from "@/lib/utils"
 import type { NIMModel, ModelStatus } from "@/components/dashboard/mock-data"
 import type {
   ReliabilityResponse,
@@ -91,7 +92,7 @@ function toBaseModel(
     reliabilityHistory: chrono.map((s) => ({
       score: s.success ? Math.round((1 - (s.congestion ?? 0)) * 100) : 0,
     })),
-    throughputHistory: chrono.map((s) => Math.round((s.throughput ?? 0) * 10) / 10),
+    throughputHistory: speedHistory(chrono.map((s) => s.throughput)),
     latencyHistory: chrono.map((s) => Math.round(s.latencyMs)),
     // Derived analytics below are placeholders; enrichModel fills real values.
     sessionReliability: { score: 0, state: "stable" },
