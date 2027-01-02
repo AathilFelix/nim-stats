@@ -9,8 +9,8 @@ describe("unmeasured speed", () => {
     expect(speedHistory([468.42, null, 0, 357.9])).toEqual([468.4, 0, 357.9])
   })
 
-  it("keeps a model out of the overall ranking", () => {
+  it("keeps a model in the overall ranking", () => {
     const m = (id: string, throughput: number) => ({ id, throughput, reliability: 100, congestion: 0 }) as NIMModel
-    expect(rankOverall([m("a", 0), m("b", 20), m("c", 80)]).map((x) => x.id)).toEqual(["c", "b"])
+    expect(rankOverall([m("a", 0), m("b", 20), m("c", 80)]).map((x) => x.id)).toEqual(["c", "b", "a"])
   })
 })
