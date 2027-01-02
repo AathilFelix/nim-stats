@@ -30,3 +30,8 @@ export function meanMeasured(values: number[]): number {
   const measured = values.filter((v) => v > 0)
   return measured.length ? measured.reduce((a, v) => a + v, 0) / measured.length : 0
 }
+
+/** Speed series without the probes that couldn't be timed (null). */
+export function speedHistory(samples: (number | null)[]): number[] {
+  return samples.filter((v): v is number => v != null).map((v) => Math.round(v * 10) / 10)
+}

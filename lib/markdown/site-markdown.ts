@@ -5,6 +5,7 @@
 // route handler supplies already-fetched data, which keeps every document
 // snapshot-testable.
 
+import { formatTput, meanMeasured } from "@/lib/utils"
 import type { ApiReference } from "@/lib/api/reference"
 import type { StaticPage } from "@/lib/content/pages"
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL, absoluteUrl } from "@/lib/site"
@@ -64,6 +65,10 @@ function humanise(token: string): string {
   return spaced.charAt(0).toUpperCase() + spaced.slice(1)
 }
 
+function speed(tps: number): string {
+  return tps > 0 ? `${formatTput(tps)} tok/s` : "throughput not measured"
+}
+
 /** Escape the pipe characters that would otherwise break a Markdown table row. */
 function cell(value: string): string {
   return value.replace(/\|/g, "\\|")
@@ -109,7 +114,7 @@ function fleetTable(models: MarkdownModel[]): string {
     .sort((a, b) => b.reliability - a.reliability || a.name.localeCompare(b.name))
     .map(
       (m) =>
-        `| ${cell(m.name)} | ${cell(m.provider)} | ${label(m.status)} | ${m.uptime.toFixed(2)}% | ${m.ttft} | ${m.throughput.toFixed(1)} | ${m.congestion}% |`,
+        `| ${cell(m.name)} | ${cell(m.provider)} | ${label(m.status)} | ${m.uptime.toFixed(2)}% | ${m.ttft} | ${formatTput(m.throughput)} | ${m.congestion}% |`,
     )
 
   return [
@@ -121,14 +126,13 @@ function fleetTable(models: MarkdownModel[]): string {
 
 function fleetSummaryLines(snapshot: FleetSnapshot): string[] {
   const { healthy, busy, jammed, total } = counts(snapshot.models)
-  const measured = snapshot.models.filter((m) => m.throughput > 0)
   const withTtft = snapshot.models.filter((m) => m.ttft > 0)
   return [
     `- **Fleet state:** ${humanise(snapshot.fleetState)}`,
     `- **Endpoints tracked:** ${total}`,
     `- **Healthy:** ${healthy} · **Busy:** ${busy} · **Jammed:** ${jammed}`,
     `- **Average time to first token:** ${Math.round(mean(withTtft.map((m) => m.ttft)))} ms`,
-    `- **Average throughput:** ${mean(measured.map((m) => m.throughput)).toFixed(1)} tok/s`,
+    `- **Average throughput:** ${speed(meanMeasured(snapshot.models.map((m) => m.throughput)))}`,
     `- **Last probe:** ${snapshot.lastProbeAt ?? "never"}`,
   ]
 }
@@ -154,7 +158,7 @@ export function renderHomeMarkdown(snapshot: FleetSnapshot): string {
     "",
     ...(best
       ? [
-          `**${best.model.name}** (${best.model.provider}) — ${best.model.reliability}% reliability, ${best.model.ttft} ms TTFT, ${best.model.throughput.toFixed(1)} tok/s, ${best.model.congestion}% congestion.`,
+          `**${best.model.name}** (${best.model.provider}) — ${best.model.reliability}% reliability, ${best.model.ttft} ms TTFT, ${speed(best.model.throughput)}, ${best.model.congestion}% congestion.`,
           "",
           ...(best.reasons.length ? [`Why: ${best.reasons.join("; ")}.`, ""] : []),
         ]
@@ -208,7 +212,7 @@ export function renderDiscoverMarkdown(snapshot: FleetSnapshot): string {
     .sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]))
     .map(([provider, list]) => {
       const healthy = list.filter((m) => m.status === "healthy").length
-      return `| ${cell(provider)} | ${list.length} | ${healthy} | ${Math.round(mean(list.map((m) => m.ttft)))} | ${mean(list.map((m) => m.throughput)).toFixed(1)} |`
+      return `| ${cell(provider)} | ${list.length} | ${healthy} | ${Math.round(mean(list.map((m) => m.ttft)))} | ${formatTput(meanMeasured(list.map((m) => m.throughput)))} |`
     })
 
   const fastest = [...snapshot.models]
@@ -229,7 +233,7 @@ export function renderDiscoverMarkdown(snapshot: FleetSnapshot): string {
     "",
     "## Lowest time to first token",
     "",
-    ...fastest.map((m, i) => `${i + 1}. **${m.name}** (${m.provider}) — ${m.ttft} ms TTFT, ${m.throughput.toFixed(1)} tok/s, ${label(m.status)}`),
+    ...fastest.map((m, i) => `${i + 1}. **${m.name}** (${m.provider}) — ${m.ttft} ms TTFT, ${speed(m.throughput)}, ${label(m.status)}`),
     "",
     "## Highest sustained throughput",
     "",
